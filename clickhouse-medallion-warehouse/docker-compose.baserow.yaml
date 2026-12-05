@@ -1,0 +1,16 @@
+services:
+  airflow:
+    env_file:
+      - ../stage-4-baserow/.env
+    volumes:
+      - ../stage-4-baserow:/opt/airflow/stage-4-baserow
+  airflow-scheduler:
+    env_file:
+      - ../stage-4-baserow/.env
+    volumes:
+      - ../stage-4-baserow:/opt/airflow/stage-4-baserow
+  airflow-dag-processor:
+    env_file:
+      - ../stage-4-baserow/.env
+    volumes:
+      - ../stage-4-baserow:/opt/airflow/stage-4-baserow

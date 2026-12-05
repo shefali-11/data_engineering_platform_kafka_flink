@@ -1,0 +1,57 @@
+contract_name: task_4_baserow_customer_events
+version: 1
+
+source:
+  system: baserow
+  entity: customers
+
+kafka:
+  topic: baserow_customer_events
+  message_key: baserow_row_id
+
+deduplication:
+  key:
+    - baserow_row_id
+
+fields:
+  - name: baserow_row_id
+    type: integer
+    nullable: false
+
+  - name: customer_name
+    type: string
+    nullable: false
+
+  - name: city
+    type: string
+    nullable: false
+
+  - name: organization_id
+    type: string
+    nullable: false
+
+  - name: processing_date
+    type: date
+    nullable: false
+
+  - name: status
+    type: boolean
+    nullable: true
+
+  - name: raw_json
+    type: string
+    nullable: false
+
+  - name: ingested_at
+    type: timestamp
+    nullable: false
+  - name: event_timestamp
+    type: timestamp
+    nullable: false
+
+event_time:
+  field: event_timestamp
+  status: resolved
+  note: >
+    Event timestamp is sourced from the Baserow event_timestamp field.
+    Demo timestamps are manually populated for streaming tests.

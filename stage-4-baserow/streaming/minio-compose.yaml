@@ -1,0 +1,42 @@
+services:
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: kafka-flink-minio
+    command: server /data --console-address ":9001"
+    env_file:
+      - ../../stage-2-csv-to-minio/.env
+    ports:
+      - "9000:9000"
+      - "9002:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - kafka_flink_network
+    restart: unless-stopped
+
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest-dev
+    container_name: kafka-flink-minio-init
+    depends_on:
+      - minio
+    env_file:
+      - ../../stage-2-csv-to-minio/.env
+    entrypoint: >
+      /bin/sh -c '
+      until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do
+        sleep 2;
+      done;
+      mc mb --ignore-existing "local/$$MINIO_BUCKET";
+      '
+    networks:
+      - kafka_flink_network
+
+volumes:
+  minio_data:
+    external: true
+    name: stage-2-csv-to-minio_minio_data
+
+networks:
+  kafka_flink_network:
+    external: true
+    name: kafka_flink_network

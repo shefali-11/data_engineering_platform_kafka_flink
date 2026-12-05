@@ -1,0 +1,96 @@
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    container_name: kafka-flink-kafka
+    hostname: kafka
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+    volumes:
+      - kafka_flink_data:/var/lib/kafka/data
+    networks:
+      - kafka_flink_network
+
+  flink-jobmanager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: flink:2.1.0-scala_2.12-java17
+    container_name: kafka-flink-jobmanager
+    hostname: flink-jobmanager
+    env_file:
+      - ../../stage-2-csv-to-minio/.env
+    command: jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.bind-host: 0.0.0.0
+        pekko.remote.artery.canonical.hostname: flink-jobmanager
+        pekko.remote.artery.bind.hostname: 0.0.0.0
+    networks:
+      - kafka_flink_network
+  flink-taskmanager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: flink:2.1.0-scala_2.12-java17
+    container_name: kafka-flink-taskmanager
+    hostname: flink-taskmanager
+    env_file:
+      - ../../stage-2-csv-to-minio/.env
+    command: taskmanager
+    depends_on:
+      - flink-jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.bind-host: 0.0.0.0
+        s3.endpoint: http://minio:9000
+        s3.path.style.access: true
+        s3.region: us-east-1
+        taskmanager.numberOfTaskSlots: 2
+    networks:
+      - kafka_flink_network
+  minio-archiver:
+    build:
+      context: ../archive
+      dockerfile: Dockerfile
+    container_name: kafka-flink-minio-archiver
+    env_file:
+      - ../../stage-2-csv-to-minio/.env
+    environment:
+      CLICKHOUSE_PASSWORD: clickhouse123
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: default
+      KAFKA_BOOTSTRAP: kafka:9092
+      MINIO_ENDPOINT: http://minio:9000
+    depends_on:
+      - kafka
+    networks:
+      - kafka_flink_network
+    volumes:
+      - ../replay:/replay
+    restart: unless-stopped
+
+volumes:
+  kafka_flink_data:
+
+networks:
+  kafka_flink_network:
+    name: kafka_flink_network
+    driver: bridge

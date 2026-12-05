@@ -1,0 +1,1 @@
+SELECT baserow_row_id, argMax(customer_name, ingested_at) AS customer_name, argMax(city, ingested_at) AS city, argMax(organization_id, ingested_at) AS organization_id, max(processing_date) AS processing_date, argMax(status, ingested_at) AS status FROM medallion.bronze_baserow_customers_v3 GROUP BY baserow_row_id
